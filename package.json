@@ -1,0 +1,1 @@
+{ "name": "masai-reddit-tracker", "version": "1.0.0", "private": true, "description": "Reddit social listening for Masai School", "scripts": { "start": "node server.js" }, "engines": { "node": ">=18" } }
