@@ -4,7 +4,7 @@ const M = require('./core.js'), stores = require('./store.js'), E = process.env,
 const API = E.APIFY_API || 'https://api.apify.com', EVERY = Math.max(1, +E.REFRESH_HOURS || 24) * 3600e3, BUDGET = CLOUD ? 270e3 : 1800e3;
 const oops = (status, message) => Object.assign(new Error(message), { status });
 
-let password = E.ADMIN_PASSWORD || '';
+let password = (E.ADMIN_PASSWORD || '').trim(); // a pasted value often ends in a line break
 if (!password && !CLOUD) { password = crypto.randomBytes(9).toString('base64url'); console.log('No ADMIN_PASSWORD set. For this run the admin password is: ' + password); }
 const made = {}, derive = use => made[use] ||= crypto.scryptSync(password, 'masai-tracker:' + use, 32);
 const rurl = E.KV_REST_API_URL || E.UPSTASH_REDIS_REST_URL, rtok = E.KV_REST_API_TOKEN || E.UPSTASH_REDIS_REST_TOKEN;
@@ -107,7 +107,7 @@ async function handle(req, res, name) {
       if (CLOUD && password.length < 12) throw oops(503, 'Set ADMIN_PASSWORD (12 characters or more) in Vercel’s environment variables, then redeploy.');
       const ip = (CLOUD && req.headers['x-real-ip']) || req.socket.remoteAddress;
       if (await store.tries(ip) > 10) throw oops(429, 'Too many tries. Wait 15 minutes.');
-      if (!same(body.password || '', password)) throw oops(401, 'Wrong password.');
+      if (!same(String(body.password || '').trim(), password)) throw oops(401, CLOUD ? 'Wrong password. Use the ADMIN_PASSWORD value from Vercel. If you changed it there, redeploy first.' : 'Wrong password.');
       await store.forgive(ip); const exp = String(Date.now() + 12 * 3600e3);
       return send(200, {}, { 'Set-Cookie': cookie(exp + '.' + sign(exp), 43200) });
     }
