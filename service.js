@@ -4,7 +4,7 @@ const M = require('./core.js'), stores = require('./store.js'), E = process.env,
 const API = E.APIFY_API || 'https://api.apify.com', EVERY = Math.max(1, +E.REFRESH_HOURS || 24) * 3600e3, BUDGET = CLOUD ? 270e3 : 1800e3;
 const oops = (status, message) => Object.assign(new Error(message), { status });
 
-const password = (E.ADMIN_PASSWORD || '').trim(); // a pasted value often ends in a line break
+const password = (E.ADMIN_PASSWORD || '').trim(); // a pasted value often ends in a line break 
 const made = {}, derive = use => made[use] ||= crypto.scryptSync(password, 'masai-tracker:' + use, 32);
 const rurl = E.KV_REST_API_URL || E.UPSTASH_REDIS_REST_URL, rtok = E.KV_REST_API_TOKEN || E.UPSTASH_REDIS_REST_TOKEN;
 const store = rurl && rtok ? stores.redis(rurl, rtok, () => derive('key')) : CLOUD ? stores.none() : stores.files(E.DATA_DIR || path.join(__dirname, 'data'));
