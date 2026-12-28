@@ -14,12 +14,14 @@ let commands = [];
 global.fetch = async (url, options) => {
   assert.equal(url, 'https://redis.invalid');
   assert.equal(options.headers.Authorization, 'Bearer test-token');
-  const [command, key, value] = JSON.parse(options.body);
+  const [command, key, value, scriptKey, window] = JSON.parse(options.body);
   commands.push(command);
   let result;
   switch (command) {
-    case 'INCR': result = (saved.get(key) || 0) + 1; saved.set(key, result); break;
-    case 'EXPIRE': result = 1; break;
+    case 'EVAL':
+      assert.equal(value, 1);
+      assert.equal(window, 900);
+      result = (saved.get(scriptKey) || 0) + 1; saved.set(scriptKey, result); break;
     case 'DEL': result = +saved.delete(key); break;
     case 'GET': result = saved.get(key) ?? null; break;
     case 'SET': saved.set(key, value); result = 'OK'; break;

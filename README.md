@@ -23,6 +23,8 @@ ADMIN_PASSWORD='choose-a-password' node server.js
 
 Open http://localhost:3000 and follow step 4 above.
 
+For local testing, run `npm run dev` without `ADMIN_PASSWORD` and sign in with `rinkumoni@123`. This temporary default only works with `NODE_ENV=development` outside Vercel. Setting `ADMIN_PASSWORD` overrides it. `npm start` and Vercel require `ADMIN_PASSWORD` with at least 12 characters.
+
 With Docker:
 
 ```bash
@@ -31,7 +33,7 @@ docker build -t masai-reddit-tracker . && docker run -p 3000:3000 -e ADMIN_PASSW
 
 | Setting | Meaning |
 | --- | --- |
-| `ADMIN_PASSWORD` | Admin sign-in. On your own server, a new one is printed at each start if unset. |
+| `ADMIN_PASSWORD` | Admin sign-in; at least 12 characters outside local development. The temporary `rinkumoni@123` default is available only through `npm run dev` outside Vercel. |
 | `APIFY_TOKEN` | Optional. Sets the key on the server instead of in the Admin page. |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis. Vercel adds these when you connect the storage. |
 | `CRON_SECRET` | Optional, Vercel only. Limits the daily refresh address to Vercel itself. |

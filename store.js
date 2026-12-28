@@ -1,6 +1,8 @@
 // Where saved things live: files when self-hosted, Upstash Redis (over plain HTTPS) on Vercel.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const LOCK = 300; // seconds; one refresh never runs longer than this
+// One atomic operation also repairs counters left without an expiry by older versions.
+const LOGIN_TRIES = "local n = redis.call('INCR', KEYS[1]); if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end; return n";
 
 function files(dir) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -33,7 +35,7 @@ function redis(url, token, secret) {
     marks: async () => { const a = await run('HGETALL', k('marks')) || [], o = {}; for (let i = 0; i < a.length; i += 2) o[a[i]] = JSON.parse(a[i + 1]); return o; },
     mark: (id, m) => m ? run('HSET', k('marks'), id, JSON.stringify(m)) : run('HDEL', k('marks'), id),
     lock: async () => await run('SET', k('lock'), '1', 'NX', 'EX', LOCK) === 'OK', unlock: () => run('DEL', k('lock')), busy: async () => !!await run('EXISTS', k('lock')),
-    tries: async ip => { const n = await run('INCR', k('try:' + ip)); if (n === 1) await run('EXPIRE', k('try:' + ip), 900); return n; },
+    tries: ip => run('EVAL', LOGIN_TRIES, 1, k('try:' + ip), 900),
     forgive: ip => run('DEL', k('try:' + ip)) };
 }
 
