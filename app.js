@@ -281,7 +281,7 @@ async function refresh() {
   if (busy) return; busy = true; $('go').disabled = true;
   try {
     if (SERVER) { say('busy', 'Reading Reddit. This can take a few minutes'); await api('POST', 'refresh', {}); do { await new Promise(r => setTimeout(r, 2500)); srv = await api('GET', 'state'); log = srv.log; if (view === 'admin') admin(); } while (srv.busy);
-      if (srv.error) throw new Error(srv.error); const n = D.items; use(await api('GET', 'data')); tellNew(n); return; }
+      if (srv.error) throw new Error(srv.error); const n = D.items, was = D.fetched_at; use(await api('GET', 'data')); if (D.fetched_at === was) throw new Error('Nothing was updated. Try again.'); tellNew(n); return; }
     log = MRT.jobs(cfg).map(j => ({ name: j.name })); const jobs = MRT.jobs(cfg), rows = [], free = new Set, before = D.items; let stop = null;
     for (let i = 0; i < jobs.length && !stop; i++) { say('busy', `Reading Reddit, ${i + 1} of ${jobs.length}`);
       try { const got = await readOne(jobs[i], free); rows.push(...got); log[i].rows = got.length; } catch (e) { log[i].error = why(e); if (STOP.has(e?.code)) stop = e; } if (view === 'admin' && !draft) admin(); }

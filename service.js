@@ -39,17 +39,21 @@ async function mustBeFree(actor, key) { // never start a tool that has begun to 
   free.set(actor, Date.now());
 }
 async function readAll(key) {
-  const log = [], rows = [], end = Date.now() + BUDGET, tried = Date.now(); let error = '';
+  const rows = [], end = Date.now() + BUDGET, tried = Date.now(); let log = [], error = '';
+  // Saved first and replaced at the end, so a run that the host stops halfway is still reported.
+  await store.set('run', { error: 'The last refresh was cut off before it finished, so nothing was updated. Try again.', log, tried });
   try {
-    const cfg = await config();
-    for (const j of M.jobs(cfg)) {
-      const e = { name: j.name, at: Math.floor(Date.now() / 1000) }; log.push(e);
+    const cfg = await config(), jobs = M.jobs(cfg); log = jobs.map(j => ({ name: j.name })); let next = 0, stop = false;
+    const reader = async () => { while (next < jobs.length && !stop) {
+      const e = log[next], j = jobs[next++]; e.at = Math.floor(Date.now() / 1000);
       try { const left = Math.min(CLOUD ? 90 : 300, Math.floor((end - Date.now()) / 1000) - 5); if (left < 15) throw oops(504, 'Not read: out of time.');
         await mustBeFree(j.actor, key);
         const got = await apify('/v2/acts/' + j.actor.replace('/', '~') + '/run-sync-get-dataset-items?timeout=' + left + '&fields=' + encodeURIComponent(j.fields), { method: 'POST', body: JSON.stringify(j.input) }, key, left * 1e3 + 4e3);
         if (!Array.isArray(got)) throw oops(502, 'Unexpected answer.'); rows.push(...got); e.rows = got.length;
-      } catch (x) { e.error = x.status ? x.message : 'Failed.'; if (/key/.test(e.error)) break; }
-    }
+      } catch (x) { e.error = x.status ? x.message : 'Failed.'; if (/key/.test(e.error)) stop = true; }
+    } };
+    await Promise.all([reader(), reader(), reader()]); // three at a time: quick, and within Apify's free memory
+    for (const e of log) if (e.rows == null && !e.error) e.error = 'Not read';
     if (!rows.length) throw oops(502, log.find(e => e.error)?.error || 'Reddit returned nothing.');
     const was = await items(), r = M.build(rows, cfg, was.items, tones);
     await store.set('items', { fetched_at: Math.floor(Date.now() / 1000), members: { ...was.members, ...r.members }, items: r.items });
@@ -74,7 +78,7 @@ const names = (v, re, max) => { if (!Array.isArray(v) || v.length > max) throw o
 const fixed = () => { if (E.APIFY_TOKEN) throw oops(400, 'The key is set by APIFY_TOKEN on the server. Change it there.'); };
 const api = {
   'GET state': async (b, me) => { const [key, cfg, marks, busy, run] = await Promise.all([apiKey(), config(), store.marks(), store.busy(), store.get('run', {})]);
-    return { admin: me, key: key ? { last4: me ? key.slice(-4) : '', env: !!E.APIFY_TOKEN } : null, config: cfg, marks, busy, error: run.error || '', log: run.log || [], everyHours: EVERY / 3600e3 }; },
+    return { admin: me, key: key ? { last4: me ? key.slice(-4) : '', env: !!E.APIFY_TOKEN } : null, config: cfg, marks, busy, error: busy ? '' : run.error || '', log: run.log || [], everyHours: EVERY / 3600e3 }; },
   'GET data': items,
   'PUT key': async b => { const k = String(b.key || '').trim(); if (!/^[\w-]{20,200}$/.test(k)) throw oops(400, 'That does not look like an Apify API key.');
     fixed(); await apify('/v2/users/me', {}, k); await store.set('key', { key: k }); return {}; },
