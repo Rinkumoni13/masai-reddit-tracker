@@ -21,18 +21,19 @@ const script = `
 `;
 const configured = 'synthetic-production-password';
 const checks = [
-  { name: 'unset environment requires a password', env: {}, password: 'rinkumoni@123', status: 503 },
-  { name: 'production rejects the development default when unconfigured', env: { NODE_ENV: 'production' }, password: 'rinkumoni@123', status: 503 },
-  { name: 'test mode does not enable the development default', env: { NODE_ENV: 'test' }, password: 'rinkumoni@123', status: 503 },
+  { name: 'unset environment requires a password', env: {}, password: configured, status: 503 },
+  { name: 'production rejects login when unconfigured', env: { NODE_ENV: 'production' }, password: configured, status: 503 },
+  { name: 'test mode requires a configured password', env: { NODE_ENV: 'test' }, password: configured, status: 503 },
   { name: 'production rejects short configured passwords', env: { NODE_ENV: 'production', ADMIN_PASSWORD: 'short' }, password: 'short', status: 503 },
-  { name: 'development explicitly enables the local default', env: { NODE_ENV: 'development' }, password: 'rinkumoni@123', status: 200 },
+  { name: 'development rejects login when unconfigured', env: { NODE_ENV: 'development' }, password: configured, status: 503 },
   { name: 'development honors a configured password', env: { NODE_ENV: 'development', ADMIN_PASSWORD: configured }, password: configured, status: 200 },
-  { name: 'development default cannot override configured credentials', env: { NODE_ENV: 'development', ADMIN_PASSWORD: configured }, password: 'rinkumoni@123', status: 401 },
+  { name: 'development rejects incorrect credentials', env: { NODE_ENV: 'development', ADMIN_PASSWORD: configured }, password: 'incorrect-password', status: 401 },
+  { name: 'development rejects short configured passwords', env: { NODE_ENV: 'development', ADMIN_PASSWORD: 'short' }, password: 'short', status: 503 },
   { name: 'production accepts a configured password', env: { NODE_ENV: 'production', ADMIN_PASSWORD: configured }, password: configured, status: 200 },
-  { name: 'Vercel rejects missing credentials even in development mode', env: { VERCEL: '1', NODE_ENV: 'development' }, password: 'rinkumoni@123', status: 503 },
+  { name: 'Vercel rejects missing credentials even in development mode', env: { VERCEL: '1', NODE_ENV: 'development' }, password: configured, status: 503 },
   { name: 'Vercel rejects short credentials', env: { VERCEL: '1', ADMIN_PASSWORD: 'short' }, password: 'short', status: 503 },
   { name: 'Vercel accepts configured credentials', env: { VERCEL: '1', ADMIN_PASSWORD: configured }, password: configured, status: 200 },
-  { name: 'Vercel does not accept the local default over configured credentials', env: { VERCEL: '1', NODE_ENV: 'development', ADMIN_PASSWORD: configured }, password: 'rinkumoni@123', status: 401 }
+  { name: 'Vercel rejects incorrect credentials even in development mode', env: { VERCEL: '1', NODE_ENV: 'development', ADMIN_PASSWORD: configured }, password: 'incorrect-password', status: 401 }
 ];
 
 for (const check of checks) {

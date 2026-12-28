@@ -1,12 +1,10 @@
 // The app's API, shared by server.js (self-hosted) and api/ (Vercel). No packages.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const M = require('./core.js'), stores = require('./store.js'), E = process.env, CLOUD = !!E.VERCEL;
-const LOCAL_DEV = !CLOUD && E.NODE_ENV === 'development';
 const API = E.APIFY_API || 'https://api.apify.com', EVERY = Math.max(1, +E.REFRESH_HOURS || 24) * 3600e3, BUDGET = CLOUD ? 270e3 : 1800e3;
 const oops = (status, message) => Object.assign(new Error(message), { status });
 
-let password = (E.ADMIN_PASSWORD || '').trim(); // a pasted value often ends in a line break
-if (!password && LOCAL_DEV) password = 'rinkumoni@123'; // temporary default, only in explicit local development
+const password = (E.ADMIN_PASSWORD || '').trim(); // a pasted value often ends in a line break
 const made = {}, derive = use => made[use] ||= crypto.scryptSync(password, 'masai-tracker:' + use, 32);
 const rurl = E.KV_REST_API_URL || E.UPSTASH_REDIS_REST_URL, rtok = E.KV_REST_API_TOKEN || E.UPSTASH_REDIS_REST_TOKEN;
 const store = rurl && rtok ? stores.redis(rurl, rtok, () => derive('key')) : CLOUD ? stores.none() : stores.files(E.DATA_DIR || path.join(__dirname, 'data'));
@@ -116,7 +114,7 @@ async function handle(req, res, name) {
     const body = req.method === 'GET' ? {} : await read(req);
     const cookie = (v, age) => `mrt=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}` + (CLOUD || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
     if (what === 'POST login') {
-      if (!LOCAL_DEV && password.length < 12) throw oops(503, CLOUD ? 'Set ADMIN_PASSWORD (12 characters or more) in Vercel’s environment variables, then redeploy.' : 'Set ADMIN_PASSWORD (12 characters or more) on the server, then restart.');
+      if (password.length < 12) throw oops(503, CLOUD ? 'Set ADMIN_PASSWORD (12 characters or more) in Vercel’s environment variables, then redeploy.' : 'Set ADMIN_PASSWORD (12 characters or more) on the server, then restart.');
       if (typeof body.password !== 'string' || !body.password.trim()) throw oops(400, 'Enter the admin password.');
       const ip = (CLOUD && req.headers['x-real-ip']) || req.socket.remoteAddress;
       if (await store.tries(ip) > 10) throw oops(429, 'Too many tries. Wait 15 minutes.');
