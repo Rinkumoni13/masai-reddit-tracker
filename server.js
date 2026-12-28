@@ -6,7 +6,7 @@ const CSP = JSON.parse(fs.readFileSync(path.join(__dirname, 'vercel.json'), 'utf
 http.createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname, send = (code, type, body) => { res.writeHead(code, { ...HEAD, 'Content-Security-Policy': CSP, 'Content-Type': type + '; charset=utf-8' }); res.end(body); };
   if (p.startsWith('/api/')) return handle(req, res, p.slice(5));
-  const f = p === '/' ? 'index.html' : p.slice(1);
+  const f = p === '/' ? 'index.html' : p.slice(1); 
   if (f === 'data.js') return send(200, 'text/javascript', ''); // the page asks /api/data here
   if (!Object.hasOwn(TYPES, f)) return send(404, 'application/json', '{"error":"Not found."}');
   let out = fs.readFileSync(path.join(__dirname, f), 'utf8');

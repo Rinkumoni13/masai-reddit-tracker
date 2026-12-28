@@ -9,6 +9,8 @@ Tracks posts and comments on Reddit that mention Masai School, plus r/MasaiSchoo
 3. In the project, open **Storage**, add **Upstash Redis** (the free plan is enough) and connect it to the project. Then redeploy.
 4. Open the site, go to **Admin**, sign in, paste your Apify API key and press **Check and save**. Then press **Refresh now**.
 
+If admin sign-in fails, check that `ADMIN_PASSWORD` is enabled for the environment you opened (**Production** for the production domain, **Preview** for a preview deployment). Enter only the password as the variable's value, without surrounding quotes or `ADMIN_PASSWORD=`. It must be at least 12 characters. After changing environment variables or connecting Redis, create a new deployment and open that deployment or the production domain; an older deployment URL keeps its previous values. Redis stores settings and login attempt counts, not the admin password. After too many attempts, wait 15 minutes before retrying.
+
 Reddit is read again once a day, at about 8 am India time. Without step 3 the site shows the starting data but cannot save anything or refresh.
 
 ## Run it on your own server

@@ -89,9 +89,20 @@ const api = {
 const OPEN = new Set(['GET state', 'GET data']);
 const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' };
 const read = async req => {
-  if (CLOUD) { try { const v = req.body; return v && typeof v === 'object' && JSON.stringify(v).length < 2e4 ? v : {}; } catch { throw oops(400, 'Bad request.'); } }
-  let s = ''; for await (const c of req) { s += c; if (s.length > 2e4) throw oops(413, 'Too large.'); }
-  try { const v = s ? JSON.parse(s) : {}; return v && typeof v === 'object' ? v : {}; } catch { throw oops(400, 'Bad request.'); } };
+  // Vercel normally supplies parsed JSON. Also accept raw JSON and Node streams.
+  let body; try { body = req.body; } catch { throw oops(400, 'Bad request.'); }
+  if (body === undefined) {
+    const chunks = []; let size = 0;
+    for await (const c of req) { const chunk = Buffer.from(c); size += chunk.length; if (size > 2e4) throw oops(413, 'Too large.'); chunks.push(chunk); }
+    body = Buffer.concat(chunks).toString('utf8');
+  }
+  if (Buffer.isBuffer(body)) body = body.toString('utf8');
+  let json; try { json = typeof body === 'string' ? body : JSON.stringify(body); } catch { throw oops(400, 'Bad request.'); }
+  if (Buffer.byteLength(json || '', 'utf8') > 2e4) throw oops(413, 'Too large.');
+  let value; try { value = json ? JSON.parse(json) : {}; } catch { throw oops(400, 'Bad request.'); }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw oops(400, 'Send a JSON object.');
+  return value;
+};
 
 async function handle(req, res, name) {
   const send = (code, body, h = {}) => { res.writeHead(code, { ...HEAD, 'Content-Type': 'application/json', ...h }); res.end(JSON.stringify(body)); };
@@ -105,6 +116,7 @@ async function handle(req, res, name) {
     const cookie = (v, age) => `mrt=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}` + (CLOUD || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
     if (what === 'POST login') {
       if (CLOUD && password.length < 12) throw oops(503, 'Set ADMIN_PASSWORD (12 characters or more) in Vercel’s environment variables, then redeploy.');
+      if (typeof body.password !== 'string' || !body.password.trim()) throw oops(400, 'Enter the admin password.');
       const ip = (CLOUD && req.headers['x-real-ip']) || req.socket.remoteAddress;
       if (await store.tries(ip) > 10) throw oops(429, 'Too many tries. Wait 15 minutes.');
       if (!same(String(body.password || '').trim(), password)) throw oops(401, CLOUD ? 'Wrong password. Use the ADMIN_PASSWORD value from Vercel. If you changed it there, redeploy first.' : 'Wrong password.');
